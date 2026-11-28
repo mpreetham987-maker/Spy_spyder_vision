@@ -1,44 +1,38 @@
-SPY SPIDER VISION - BLE FIRMWARE INTEGRATION
-============================================
+SPY SPIDER VISION - CLASSIC BLUETOOTH SPP FIRMWARE
+===================================================
 
 HARDWARE
 --------
 1) Main ESP32 DevKit V1 (original ESP32)
    - PCA9685 at I2C address 0x40
    - SDA = GPIO21, SCL = GPIO22
-   - PCA9685 channels 0..7 control app servo channels S1..S8
-   - BLE device name: SPY-SPIDER
+   - PCA9685 channels 0..7 are app servo channels S1..S8
+   - Bluetooth Classic SPP device name: SPY-SPIDER
    - Upload: firmware/main_esp32_spider/main_esp32_spider.ino
 
 2) AI Thinker ESP32-CAM (OV2640)
    - Upload: firmware/esp32_cam_stream/esp32_cam_stream.ino
    - Wi-Fi AP: SPIDER-CAM
-   - Password: 12345678
+   - Use the Wi-Fi credentials configured in the camera firmware.
    - Stream URL: http://192.168.4.1:81/stream
    - Web test page: http://192.168.4.1
 
-BLE APP CONNECTION
-------------------
-1. Upload the updated main ESP32 firmware below.
-2. Open Spy Spider Vision and choose Connect / Scan.
-3. Select SPY-SPIDER. Do not pair it from the phone's Bluetooth settings first.
-4. Connect phone Wi-Fi to SPIDER-CAM (password 12345678). If asked about no internet, stay connected.
+APP CONNECTION
+--------------
+1. Select "ESP32 Dev Module" and the correct COM port in Arduino IDE.
+2. Upload the main ESP32 sketch below.
+3. In Spy Spider Vision, scan and connect to SPY-SPIDER over Bluetooth.
+   Android may ask to pair; accept the pairing prompt.
+4. For video, connect phone Wi-Fi to SPIDER-CAM using the credentials configured in its firmware.
+   If asked about no internet, stay connected.
 5. In Camera Settings, use http://192.168.4.1:81/stream.
-6. Open the camera/control screen. BLE control and Wi-Fi video work concurrently.
 
 UPLOAD MAIN ESP32 FIRMWARE
 --------------------------
-1. Install Arduino IDE and select the board "ESP32 Dev Module".
-2. Install library "Adafruit PWM Servo Driver Library" from Library Manager.
-3. Select the correct COM port and upload firmware/main_esp32_spider/main_esp32_spider.ino.
-4. The BLEDevice/BLEServer libraries are included with the Espressif ESP32 Arduino board package.
-5. If compilation says BLEDevice.h is missing, update/reinstall the Espressif ESP32 board package.
-
-BLE UUIDs (must match the app)
-------------------------------
-Service:        6e400001-b5a3-f393-e0a9-e50e24dcca9e
-Phone writes:   6e400002-b5a3-f393-e0a9-e50e24dcca9e
-ESP32 notifies: 6e400003-b5a3-f393-e0a9-e50e24dcca9e
+1. Install Arduino IDE and the "Adafruit PWM Servo Driver Library".
+2. Select board "ESP32 Dev Module" and the correct COM port.
+3. Upload firmware/main_esp32_spider/main_esp32_spider.ino.
+4. BluetoothSerial is included with the Espressif ESP32 Arduino board package.
 
 COMMAND PROTOCOL
 ----------------
@@ -48,13 +42,27 @@ L          turn left
 R          turn right
 X          stop
 S1:90      set app servo channel 1 to 90 degrees (S1..S8)
-SPEED:50   gait speed (0..100)
+SPEED:50   set gait cadence (0..100)
+PING:1     request a round-trip link measurement; reply is PONG:1
 P:STAND    stand
 P:SIT      crouch
 P:HOME     home/stand
 P:WALK     walk forward
 P:RESET    clear emergency stop and stand
 ESTOP      emergency stop
+
+LIVE STATUS
+-----------
+The firmware reports movement state, gait-speed setting, and each servo's
+current PCA9685 target angle over SPP. These are controller/driver command
+values; the servos do not provide physical position feedback.
+
+Battery percentage and voltage are reported as unavailable (NA). This sketch
+does not assume a battery type, ADC pin, or voltage-divider ratio. To report
+real battery readings, first confirm the battery pack and a safe resistor
+divider connected to an ESP32 ADC pin; then configure and calibrate the
+firmware for that exact hardware. The app displays a dash until valid readings
+arrive, instead of showing a fabricated 0%.
 
 IMPORTANT POWER / SAFETY
 ------------------------
@@ -66,10 +74,4 @@ IMPORTANT POWER / SAFETY
 - Test with robot lifted off the floor and legs unobstructed.
 - Confirm each servo's mechanical center and direction before walking.
 - Emergency stop is ESTOP; reset/re-arm is P:RESET.
-
-NOTES
------
-- BLE is used for robot control on Android and iOS; the ESP32-CAM still uses Wi-Fi for video.
-- The original ESP32 DevKit V1 supports BLE. The app scans for the advertised name SPY-SPIDER.
-- The iOS app must be built and signed with Xcode on macOS (local Mac or cloud Mac).
-- Servo gait geometry and pulse range must be calibrated to your actual frame before floor testing.
+- If the Bluetooth link drops while walking, the firmware stops and stands.
